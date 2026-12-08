@@ -1,5 +1,6 @@
 """Render each screen to PNG without showing a window - used to review a stage against the Figma file.
-Usage:  python tools/screenshots.py [out_dir]"""
+Usage:  python tools/screenshots.py [out_dir] [folder_of_sample_photos]
+With a sample folder, a demo project is created and imported so the screens show real photos."""
 from __future__ import annotations
 
 import os
@@ -12,39 +13,87 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from bcp_studio.core import paths  # noqa: E402
 
-paths.set_data_dir(Path(tempfile.mkdtemp()))
+TMP = Path(tempfile.mkdtemp())
+paths.set_data_dir(TMP / "appdata")
 
 from bcp_studio.app import create_app  # noqa: E402
+from bcp_studio.core.db import THUMB_DONE, Catalog  # noqa: E402
 from bcp_studio.core.settings import Settings  # noqa: E402
 
 
-def main(out: Path) -> None:
+class SyncThumbs:
+    def wake(self):
+        pass
+
+
+def make_thumbs(cat: Catalog) -> None:
+    from bcp_studio.core.thumbs import make_thumbnail, thumb_path
+
+    for ph in cat.pending_thumbs(limit=10000):
+        make_thumbnail(ph.file_path, thumb_path(ph.id), ph.orientation)
+        cat.set_thumb_status(ph.id, THUMB_DONE)
+
+
+def main(out: Path, sample: Path | None) -> None:
     out.mkdir(parents=True, exist_ok=True)
     app = create_app(["shots"])
-    from bcp_studio.ui.first_launch import FirstLaunchDialog
+    from bcp_studio.core.importer import ImportOptions, run_import, scan
+    from bcp_studio.core.projects import create_project
+    from bcp_studio.ui.context import AppContext
+    from bcp_studio.ui.dialogs import ImportDialog, NewProjectDialog
     from bcp_studio.ui.main_window import MainWindow
 
-    d = FirstLaunchDialog(Settings())
-    d.show()
-    app.processEvents()
-    d.grab().save(str(out / "00_first_launch.png"))
-    d.close()
+    def shot(widget, name):
+        app.processEvents()
+        widget.grab().save(str(out / name))
 
-    s = Settings(first_run_done=True, photographer_name="Vignesh Kannan", projects_dir=str(Path.home()))
-    w = MainWindow(s)
+    s = Settings(first_run_done=True, photographer_name="Vignesh Kannan", projects_dir=str(TMP / "BCP Projects"))
+    cat = Catalog()
+    ctx = AppContext(s, cat, SyncThumbs())
+    if sample:
+        demo = [("Vignesh & Priya", "Wedding", "2026-11-27", 0.5), ("Arjun & Meera", "Reception", "2026-11-21", 1.0),
+                ("Baby Aaradhya", "Maternity", "2026-11-15", 0.3)]
+        files = sorted(p for p in sample.rglob("*") if p.is_file())
+        for client, kind, day, share in demo:
+            pid = create_project(cat, s.projects_dir, client=client, shoot_type=kind, shoot_date=day, location="Coimbatore")
+            sub = TMP / f"src_{pid}"
+            sub.mkdir()
+            for f in files[: max(2, int(len(files) * share))]:
+                (sub / f.name).symlink_to(f)
+            run_import(cat, cat.project(pid), scan(sub), ImportOptions())
+            ph = cat.photos(pid)
+            cat.update_project(pid, cover_photo_id=ph[(pid * 3) % len(ph)].id)  # vary the demo covers
+        make_thumbs(cat)
+
+    w = MainWindow(ctx)
     w.resize(1440, 900)
     w.show()
-    for i, key in enumerate(["dashboard", "projects", "culling", "settings"], start=1):
+    for i, key in enumerate(["dashboard", "projects"], start=1):
         w.go(key)
-        app.processEvents()
-        w.grab().save(str(out / f"{i:02d}_{key}.png"))
-    w.sidebar.set_collapsed(True)
-    w.go("dashboard")
-    w.show_toast("Creating projects arrives in Stage 1")
-    app.processEvents()
-    w.grab().save(str(out / "05_collapsed_toast.png"))
+        shot(w, f"{i:02d}_{key}.png")
+    projects = cat.projects()
+    if projects:
+        w.open_project(projects[-1].id)
+        shot(w, "03_project.png")
+
+    d = NewProjectDialog(ctx, w)
+    d.client.setText("Karthik & Divya")
+    d.location.setText("Ooty")
+    d.show()
+    shot(d, "04_new_project.png")
+    d.close()
+
+    if projects and sample:
+        imp = ImportDialog(ctx, projects[0].id, w)
+        imp.show()
+        imp._scanned(scan(sample, cat.known_hashes(projects[0].id)))
+        imp.folder_btn.setText(f"{sample}\nFolder")
+        imp.folder_btn.setChecked(True)
+        shot(imp, "05_import.png")
+        imp.close()
     print("saved to", out)
 
 
 if __name__ == "__main__":
-    main(Path(sys.argv[1] if len(sys.argv) > 1 else "screenshots"))
+    main(Path(sys.argv[1] if len(sys.argv) > 1 else "screenshots"),
+         Path(sys.argv[2]) if len(sys.argv) > 2 else None)

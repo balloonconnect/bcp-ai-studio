@@ -18,16 +18,23 @@ def test_greeting():
     assert greeting(datetime(2026, 12, 8, 21)) == "Good evening"
 
 
+class StubThumbs:
+    def wake(self):
+        pass
+
+
 def _window(qapp, **kw):
+    from bcp_studio.core.db import Catalog
+    from bcp_studio.ui.context import AppContext
     from bcp_studio.ui.main_window import MainWindow
 
     s = Settings(first_run_done=True, photographer_name="Vignesh Kannan", **kw)
-    return MainWindow(s), s
+    return MainWindow(AppContext(s, Catalog(), StubThumbs())), s
 
 
 def test_every_screen_opens(qapp):
     w, _ = _window(qapp)
-    for e in NAV + [type(NAV[0])("settings", "Settings", "settings", "", 0)]:
+    for e in NAV + [type(NAV[0])("settings", "Settings", "settings", "", 0)]:  # noqa: E501
         w.go(e.key)
         assert w.current_key() == e.key
         assert w.sidebar.items[e.key].isChecked()
@@ -80,3 +87,41 @@ def test_first_launch_requires_name(qapp, tmp_path):
     d._accept()
     assert s.first_run_done is True
     assert Settings.load().photographer_name == "Vignesh"
+
+
+def test_project_flow_in_ui(qapp, tmp_path):
+    from bcp_studio.core.importer import ImportOptions, run_import, scan
+    from bcp_studio.core.projects import create_project
+    from tests.helpers import make_card
+
+    w, s = _window(qapp, projects_dir=str(tmp_path / "projects"))
+    cat = w.ctx.catalog
+    pid = create_project(cat, s.projects_dir, client="Arjun & Meera", shoot_type="Reception", shoot_date="2026-11-21")
+    card = make_card(tmp_path / "card", 3)
+    run_import(cat, cat.project(pid), scan(card), ImportOptions())
+    w.go("dashboard")
+    assert w.dashboard.s_projects.value.text() == "1"
+    assert w.dashboard.s_photos.value.text() == "3"
+    assert len(w.dashboard.project_cards) == 1
+    w.go("projects")
+    assert len(w.projects_page.rows) == 1
+    w.projects_page.search.setText("zzz")
+    assert len(w.projects_page.rows) == 0
+    w.open_project(pid)
+    assert w.current_key() == "project"
+    assert w.project_page.model.rowCount() == 3
+    assert w.sidebar.items["projects"].isChecked()
+
+
+def test_new_project_dialog(qapp, tmp_path):
+    from bcp_studio.ui.dialogs import NewProjectDialog
+
+    w, s = _window(qapp, projects_dir=str(tmp_path / "p"))
+    d = NewProjectDialog(w.ctx)
+    d._create()
+    assert d.project_id is None  # client required
+    d.client.setText("Karthik & Divya")
+    d._create()
+    p = w.ctx.catalog.project(d.project_id)
+    assert p.name == "Karthik & Divya - Wedding"
+    assert (tmp_path / "p").exists() and p.originals_dir.is_dir()

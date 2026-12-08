@@ -1,16 +1,20 @@
-"""Dashboard (Figma page 06). In Stage 0 it shows the real, empty state; numbers fill in from Stage 1."""
+"""Dashboard (Figma page 06). Real numbers from the catalog; projects in progress as cover cards."""
 from __future__ import annotations
 
 from datetime import datetime
 
-from PySide6.QtWidgets import QGridLayout, QHBoxLayout, QProgressBar
+from PySide6.QtCore import Qt, Signal
+from PySide6.QtWidgets import QFrame, QGridLayout, QHBoxLayout, QProgressBar, QVBoxLayout, QWidget
 
 from bcp_studio import STAGE
-from bcp_studio.core.settings import Settings
+from bcp_studio.core.db import Project
+from bcp_studio.ui.context import AppContext
 from bcp_studio.ui.pages.base import Page
+from bcp_studio.ui.pages.projects import CoverLabel, nice_date, status_badge
 from bcp_studio.ui.widgets.common import Card, EmptyState, StatCard, button, hbox, label
 
-BUILD_STAGES = 10  # stages 0..10 -> 10 steps after foundation
+BUILD_STAGES = 10
+CURRENT_STAGE = 1
 
 
 def greeting(now: datetime) -> str:
@@ -18,68 +22,138 @@ def greeting(now: datetime) -> str:
     return "Good morning" if h < 12 else "Good afternoon" if h < 17 else "Good evening"
 
 
+class ProjectCard(QFrame):
+    clicked = Signal(int)
+
+    def __init__(self, p: Project):
+        super().__init__()
+        self.project = p
+        self.setObjectName("ProjectCard")
+        self.setCursor(Qt.PointingHandCursor)
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(0, 0, 0, 12)
+        lay.setSpacing(6)
+        self.cover = CoverLabel(260, 160, stretch=True)
+        self.cover.setStyleSheet(self.cover.styleSheet() + "border-bottom-left-radius:0; border-bottom-right-radius:0;")
+        self.cover.set_photo(p.cover_photo_id)
+        lay.addWidget(self.cover)
+        inner = QVBoxLayout()
+        inner.setContentsMargins(14, 4, 14, 0)
+        inner.setSpacing(4)
+        inner.addLayout(hbox(label(p.name, "h14"), None, status_badge(p.status)))
+        inner.addWidget(label(f"{p.shoot_type} · {nice_date(p.shoot_date)} · {p.photo_count:,} photos", "caption"))
+        lay.addLayout(inner)
+
+    def mouseReleaseEvent(self, e):
+        if e.button() == Qt.LeftButton:
+            self.clicked.emit(self.project.id)
+
+
 class DashboardPage(Page):
     key = "dashboard"
+    open_project = Signal(int)
+    new_project = Signal()
+    import_photos = Signal()
 
-    def __init__(self, settings: Settings):
+    def __init__(self, ctx: AppContext):
         super().__init__()
-        self.settings = settings
+        self.ctx = ctx
+        self.settings = ctx.settings
 
         self.title = label("", "display")
         self.subtitle = label("", "muted")
-        head_text = QHBoxLayout()
-        col = Card(role=None, padding=0, spacing=4)
-        col.setStyleSheet("background:transparent; border:none;")
-        col.lay.addWidget(self.title)
-        col.lay.addWidget(self.subtitle)
-        head_text.addWidget(col, 1)
-
+        col = QVBoxLayout()
+        col.setSpacing(4)
+        col.addWidget(self.title)
+        col.addWidget(self.subtitle)
+        head = QHBoxLayout()
+        head.addLayout(col, 1)
         self.import_btn = button("Import Photos", "secondary", "download")
         self.new_btn = button("New Project", "primary", "plus")
-        self.import_btn.clicked.connect(lambda: self.toast.emit("Importing photos arrives in Stage 1"))
-        self.new_btn.clicked.connect(lambda: self.toast.emit("Creating projects arrives in Stage 1"))
-        head_text.addWidget(self.import_btn)
-        head_text.addWidget(self.new_btn)
-        self.body.addLayout(head_text)
+        self.import_btn.clicked.connect(self.import_photos)
+        self.new_btn.clicked.connect(self.new_project)
+        head.addWidget(self.import_btn, 0, Qt.AlignTop)
+        head.addWidget(self.new_btn, 0, Qt.AlignTop)
+        self.body.addLayout(head)
 
         stats = QGridLayout()
         stats.setSpacing(12)
-        self.stat_cards = [
-            StatCard("Active projects", "0", "Create a project to start"),
-            StatCard("Photos processed", "0", "AI culling arrives in Stage 3"),
-            StatCard("Time saved", "0 h", "Measured once culling runs"),
-            StatCard("Awaiting client", "0", "Client galleries arrive in Stage 9"),
-        ]
-        for i, c in enumerate(self.stat_cards):
+        self.s_projects = StatCard("Active projects", "0", "")
+        self.s_photos = StatCard("Photos in catalog", "0", "")
+        self.s_saved = StatCard("Time saved", "0 h", "Measured once AI culling runs")
+        self.s_client = StatCard("Awaiting client", "0", "Client galleries arrive in Stage 9")
+        for i, c in enumerate([self.s_projects, self.s_photos, self.s_saved, self.s_client]):
             stats.addWidget(c, 0, i)
         self.body.addLayout(stats)
 
-        self.body.addWidget(label("Projects in progress", "h14"))
-        start = button("New Project", "primary", "plus")
-        start.clicked.connect(lambda: self.toast.emit("Creating projects arrives in Stage 1"))
-        self.empty = EmptyState(
-            "camera",
-            "No projects yet",
-            "Each shoot becomes a project: import from the memory card, let the AI cull, then edit and deliver.",
-            start,
-        )
-        self.body.addWidget(self.empty)
+        self.view_all = button("View all projects  →", "link")
+        self.view_all.clicked.connect(lambda: self.navigate.emit("projects"))
+        self.body.addLayout(hbox(label("Projects in progress", "h14"), None, self.view_all))
+
+        self.cards_host = QWidget()
+        self.cards = QGridLayout(self.cards_host)
+        self.cards.setContentsMargins(0, 0, 0, 0)
+        self.cards.setSpacing(12)
+        self.body.addWidget(self.cards_host)
 
         build = Card(spacing=8)
         build.lay.addLayout(hbox(label("Build progress", "h14"), None, label(STAGE, "badge")))
         self.progress = QProgressBar()
         self.progress.setTextVisible(False)
         self.progress.setRange(0, BUILD_STAGES)
-        self.progress.setValue(0)
+        self.progress.setValue(CURRENT_STAGE)
         build.lay.addWidget(self.progress)
         build.lay.addWidget(label(
-            "Next: Stage 1 · Projects and import. Then library views (Stage 2) and AI culling (Stage 3), "
-            "the MVP target.", "caption", wrap=True))
+            "Next: Stage 2 · Library and viewer (loupe, compare, ratings). Then AI culling in Stage 3.",
+            "caption", wrap=True))
         self.body.addWidget(build)
         self.body.addStretch(1)
+        self.project_cards: list[ProjectCard] = []
 
     def on_show(self) -> None:
         now = datetime.now()
         name = self.settings.first_name
+        projects = self.ctx.catalog.projects()
+        st = self.ctx.catalog.stats()
         self.title.setText(f"{greeting(now)}, {name}" if name else greeting(now))
-        self.subtitle.setText(f"{now:%A}, {now.day} {now:%B} · No projects yet")
+        n = len(projects)
+        self.subtitle.setText(f"{now:%A}, {now.day} {now:%B} · " +
+                              (f"{n} project{'s' if n != 1 else ''} in progress" if n else "No projects yet"))
+        types = {}
+        for p in projects:
+            types[p.shoot_type] = types.get(p.shoot_type, 0) + 1
+        self.s_projects.value.setText(str(n))
+        self.s_projects.note.setText(" · ".join(f"{v} {k.lower()}" for k, v in list(types.items())[:3]) or "Create a project to start")
+        self.s_photos.value.setText(f"{st['photos']:,}")
+        self.s_photos.note.setText(f"{st['pending_thumbs']:,} thumbnails still being made" if st["pending_thumbs"]
+                                   else "AI culling arrives in Stage 3")
+        self.import_btn.setEnabled(n > 0)
+        self.import_btn.setToolTip("" if n else "Create a project first")
+        self._render_cards(projects[:4])
+
+    def _render_cards(self, projects: list[Project]) -> None:
+        while self.cards.count():
+            w = self.cards.takeAt(0).widget()
+            if w:
+                w.deleteLater()
+        self.project_cards = []
+        self.view_all.setVisible(bool(projects))
+        if not projects:
+            start = button("New Project", "primary", "plus")
+            start.clicked.connect(self.new_project)
+            self.cards.addWidget(EmptyState(
+                "camera", "No projects yet",
+                "Each shoot becomes a project: import from the memory card, let the AI cull, then edit and deliver.",
+                start), 0, 0, 1, 4)
+            return
+        for i in range(4):
+            self.cards.setColumnStretch(i, 1)
+            if i < len(projects):
+                c = ProjectCard(projects[i])
+                c.clicked.connect(self.open_project)
+                self.project_cards.append(c)
+                self.cards.addWidget(c, 0, i)
+            else:  # keep card widths equal when there are fewer than 4 projects
+                spacer = QWidget()
+                spacer.setMinimumWidth(1)
+                self.cards.addWidget(spacer, 0, i)

@@ -4,7 +4,7 @@ Local-first photo post-production for **Balloon Connect Photography**: import, A
 retouching, albums, client proofing and delivery. Everything runs on your Windows PC. There's no cloud AI
 and no per-photo cost, and the app never changes your original files.
 
-**Current build:** Stage 0 · Foundation (v0.0.1)
+**Current build:** Stage 1 · Projects and import (v0.1.0)
 
 ## Run it on Windows
 
@@ -17,19 +17,26 @@ and no per-photo cost, and the app never changes your original files.
 
 On first launch, the app asks for your name, studio name and projects folder.
 
-## What Stage 0 contains
+## What's built so far
 
-| Area | Status |
-| --- | --- |
-| App shell: top bar, sidebar, navigation | Done. Matches Figma pages 05 and 06 |
-| Dark theme from Figma tokens (colours, spacing, type) | Done (`ui/theme/tokens.py`) |
-| First-launch welcome | Done |
-| Dashboard, Projects (empty states) | Done |
-| Settings: name, studio, projects and backup folders, About | Done |
-| Sidebar collapse, window size and last page remembered | Done |
-| Real local-storage meter for the projects drive | Done |
-| Logging and crash dialog (logs in `%LOCALAPPDATA%\BCPAIStudio\logs`) | Done |
-| AI Culling, Editing, Profiles, Retouching, Album, Galleries, Delivery | Placeholders showing their stage number |
+| Area | Stage | Status |
+| --- | --- | --- |
+| App shell, Figma theme, first launch, Settings | 0 | Done |
+| SQLite catalog (`%LOCALAPPDATA%\BCPAIStudio\catalog.db`) | 1 | Done |
+| New Project: client, shoot type, date, location, notes; creates `<date> <name>\Originals` | 1 | Done |
+| Projects list with covers, search and status | 1 | Done |
+| Import from memory card (auto-detected) or any folder | 1 | Done |
+| Copy is checked by size; a cut-off copy never looks like a real photo | 1 | Done |
+| Backup copy to a second drive during import | 1 | Done |
+| Duplicate skipping (re-importing a card adds only new shots) | 1 | Done |
+| Rename options: camera names, date + name, project + number | 1 | Done |
+| EXIF: capture time, camera, lens, ISO, shutter, aperture, focal length | 1 | Done |
+| Background thumbnails (RAW uses the embedded preview) | 1 | Done |
+| Project page with thumbnail grid | 1 | Done (full library views in Stage 2) |
+| Dashboard with real project and photo counts | 1 | Done |
+| AI Culling, Editing, Profiles, Retouching, Album, Galleries, Delivery | 2–10 | Placeholders |
+
+The app never deletes or changes anything on the memory card or in your project folders.
 
 ## Keyboard shortcuts
 
@@ -38,15 +45,17 @@ On first launch, the app asks for your name, studio name and projects folder.
 | Ctrl+1 … Ctrl+9 | Jump to a sidebar screen |
 | Ctrl+K | Search |
 | Ctrl+, | Settings |
+| Ctrl+N | New project |
+| Ctrl+Shift+I | Import into the open project |
 | [ | Collapse or expand the sidebar |
 
-## Stage 0 checks (please test)
+## Stage 1 checks (please test)
 
-- [ ] `run.bat` opens the app on your PC
-- [ ] The first-launch screen saves your name and folder
-- [ ] Every sidebar item opens its screen
-- [ ] Settings changes are kept after closing and reopening the app
-- [ ] The storage meter shows the right drive
+- [ ] Create a project; its folder appears in your projects folder
+- [ ] Import a real **RAW** card (NEF from the Z5) and check thumbnails and capture times
+- [ ] Re-import the same card: everything shows as "already in this project"
+- [ ] Import with a backup folder on a second drive; files appear in both places
+- [ ] Import 2,000+ photos and check the app stays responsive while thumbnails build
 
 ## For development
 
@@ -54,8 +63,8 @@ On first launch, the app asks for your name, studio name and projects folder.
 python -m venv .venv && .venv\Scripts\activate
 pip install -r requirements-dev.txt
 set PYTHONPATH=src
-python -m pytest           # 13 tests
-python tools\screenshots.py  # renders every screen to .\screenshots
+python -m pytest           # 32 tests
+python tools\screenshots.py screenshots D:\SomeCard  # renders every screen, with a demo import
 ```
 
 Code layout:
@@ -63,14 +72,14 @@ Code layout:
 ```
 src/bcp_studio/
   app.py              entry point, crash dialog
-  core/               settings, paths, logging (no UI)
+  core/               settings, paths, logging, catalog (db.py), import, EXIF, thumbnails - no UI
   ui/theme/           Figma tokens -> Qt stylesheet
   ui/widgets/         top bar, sidebar, cards, toast
   ui/pages/           one file per screen
   ui/navigation.py    sidebar list + which stage builds each screen
 ```
 
-## Next: Stage 1 · Projects and import
+## Next: Stage 2 · Library and viewer
 
-SQLite catalog, New Project modal, import from a folder or memory card with a backup copy, RAW and JPG
-reading, EXIF, and background thumbnails.
+Grid and compact views, loupe, compare and fullscreen, filmstrip, keyboard rating (P, X, 1–5), colour labels,
+filters and the metadata panel.

@@ -66,7 +66,13 @@ def main(argv: list[str] | None = None) -> int:
             log.info("First launch cancelled")
             return 0
 
-    win = MainWindow(settings)
+    from bcp_studio.core.db import Catalog
+    from bcp_studio.ui.context import AppContext
+    from bcp_studio.ui.workers import ThumbService
+
+    catalog = Catalog()
+    ctx = AppContext(settings, catalog, ThumbService(catalog.path))
+    win = MainWindow(ctx)
     win.show()
     code = app.exec()
     log.info("Exit %s", code)

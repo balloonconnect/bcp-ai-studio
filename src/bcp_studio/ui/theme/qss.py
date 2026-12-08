@@ -71,6 +71,31 @@ QLabel[role="badge"] {{ background: {C.ACCENT_SUBTLE}; color: {C.ACCENT}; border
 QLineEdit[role="field"] {{ background: {C.BG_PANEL}; border: 1px solid {C.BORDER}; border-radius: {r['md']}px;
     padding: 8px 10px; selection-background-color: {C.ACCENT}; }}
 QLineEdit[role="field"]:focus {{ border-color: {C.ACCENT}; }}
+QPlainTextEdit[role="field"] {{ background: {C.BG_PANEL}; border: 1px solid {C.BORDER}; border-radius: {r['md']}px;
+    padding: 6px 8px; selection-background-color: {C.ACCENT}; }}
+QPlainTextEdit[role="field"]:focus {{ border-color: {C.ACCENT}; }}
+QComboBox, QDateEdit {{ background: {C.BG_PANEL}; border: 1px solid {C.BORDER}; border-radius: {r['md']}px;
+    padding: 7px 10px; min-height: 18px; }}
+QComboBox:focus, QDateEdit:focus {{ border-color: {C.ACCENT}; }}
+QComboBox::drop-down, QDateEdit::drop-down {{ border: none; width: 24px; }}
+QComboBox QAbstractItemView {{ background: {C.BG_ELEVATED}; border: 1px solid {C.BORDER_STRONG};
+    selection-background-color: {C.ACCENT_SUBTLE}; selection-color: {C.TEXT}; outline: none; padding: 4px; }}
+QCalendarWidget QWidget {{ background: {C.BG_ELEVATED}; alternate-background-color: {C.BG_PANEL}; }}
+QCalendarWidget QToolButton {{ color: {C.TEXT}; background: transparent; padding: 4px 8px; }}
+QCalendarWidget QAbstractItemView:enabled {{ color: {C.TEXT}; selection-background-color: {C.ACCENT};
+    selection-color: {C.TEXT_ON_ACCENT}; }}
+QListView#PhotoGrid {{ background: {C.BG_PRIMARY}; border: none; }}
+QListView#PhotoGrid::item {{ border-radius: {r['md']}px; padding: 4px; color: {C.TEXT_SECONDARY}; }}
+QListView#PhotoGrid::item:selected {{ background: {C.ACCENT_SUBTLE}; color: {C.TEXT}; }}
+QListView#PhotoGrid::item:hover {{ background: {C.BG_PANEL}; }}
+QFrame#ProjectRow {{ background: {C.BG_SECONDARY}; border: 1px solid {C.BORDER}; border-radius: {r['lg']}px; }}
+QFrame#ProjectRow:hover {{ border-color: {C.BORDER_STRONG}; background: {C.BG_PANEL}; }}
+QFrame#ProjectCard {{ background: {C.BG_SECONDARY}; border: 1px solid {C.BORDER}; border-radius: {r['lg']}px; }}
+QFrame#ProjectCard:hover {{ border-color: {C.ACCENT}; }}
+QPushButton#SourceOption {{ background: {C.BG_PANEL}; border: 1px solid {C.BORDER}; border-radius: {r['lg']}px;
+    padding: 12px 14px; text-align: left; color: {C.TEXT}; }}
+QPushButton#SourceOption:hover {{ border-color: {C.BORDER_STRONG}; }}
+QPushButton#SourceOption:checked {{ border: 2px solid {C.ACCENT}; background: {C.ACCENT_SUBTLE}; }}
 QCheckBox {{ spacing: 8px; }}
 QCheckBox::indicator {{ width: 16px; height: 16px; border: 1px solid {C.BORDER_STRONG}; border-radius: {r['xs']}px;
     background: {C.BG_PANEL}; }}

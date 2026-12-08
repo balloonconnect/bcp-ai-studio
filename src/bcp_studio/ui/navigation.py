@@ -16,7 +16,7 @@ class NavEntry:
 
 NAV: list[NavEntry] = [
     NavEntry("dashboard", "Dashboard", "home", "WORKSPACE", 0),
-    NavEntry("projects", "Projects", "folder", "WORKSPACE", 1,
+    NavEntry("projects", "Projects", "folder", "WORKSPACE", 0,
              "Create a project per shoot, import from a memory card and keep a backup copy."),
     NavEntry("culling", "AI Culling", "sparkles", "AI WORKFLOW", 3,
              "Find blurry shots, closed eyes and duplicates, and pick the best of every burst."),
