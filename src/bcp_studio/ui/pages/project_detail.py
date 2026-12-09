@@ -58,6 +58,7 @@ def _combo(items: list[tuple[str, object]], tip: str, width: int = 110) -> QComb
 class ProjectPage(Page):
     key = "project"
     import_requested = Signal(int)
+    cull_requested = Signal(int)
     back = Signal()
 
     def __init__(self, ctx: AppContext):
@@ -92,6 +93,9 @@ class ProjectPage(Page):
         row.addLayout(self.status_slot)
         row.addStretch(1)
         row.addWidget(self.folder_btn)
+        self.cull_btn = button("AI Cull", "secondary", "sparkles")
+        self.cull_btn.clicked.connect(lambda: self.cull_requested.emit(self.project_id))
+        row.addWidget(self.cull_btn)
         row.addWidget(self.import_btn)
         head.addLayout(row)
         self.meta = label("", "muted")
@@ -389,7 +393,8 @@ class ProjectPage(Page):
             self._reset_compare()
 
     def _update_info(self) -> None:
-        self.info.show_photo(self.current_photo(), len(self.selection.selectedIndexes()))
+        cur = self.current_photo()
+        self.info.show_photo(cur, len(self.selection.selectedIndexes()), self.model.ai.get(cur.id) if cur else None)
 
     def _update_count(self) -> None:
         shown, total = self.model.rowCount(), len(self.model.all)

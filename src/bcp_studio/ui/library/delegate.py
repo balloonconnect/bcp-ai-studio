@@ -9,7 +9,7 @@ from PySide6.QtGui import QColor, QFont, QPainter, QPainterPath, QPen, QPixmap, 
 from PySide6.QtWidgets import QStyle, QStyledItemDelegate
 
 from bcp_studio.core.thumbs import thumb_path
-from bcp_studio.ui.library.model import FLAG_PICK, FLAG_REJECT, PHOTO_ROLE
+from bcp_studio.ui.library.model import AI_ROLE, FLAG_PICK, FLAG_REJECT, PHOTO_ROLE
 from bcp_studio.ui.theme import C, font_family
 
 LABEL_COLORS = {"red": C.LABEL_RED, "yellow": C.LABEL_YELLOW, "green": C.LABEL_GREEN,
@@ -89,11 +89,37 @@ def paint_marks(p: QPainter, photo, rect: QRect, show_empty: bool = False) -> No
         p.drawRoundedRect(QRectF(xr - 10, y - 5, 10, 10), 2, 2)
 
 
+AI_COLORS = {"pick": C.SUCCESS, "check": C.WARNING, "reject": C.ERROR}
+AI_WORDS = {"pick": "Pick", "check": "Check", "reject": "Reject"}
+
+
+def paint_ai_badge(p: QPainter, ai: dict, area: QRect, font: QFont) -> None:
+    """Coloured pill in the photo's top-left corner: AI suggestion + confidence, and burst position."""
+    s = ai.get("suggestion")
+    if s not in AI_COLORS:
+        return
+    p.setFont(font)
+    text = f"{AI_WORDS[s]} {round((ai.get('confidence') or 0) * 100)}%"
+    if ai.get("group_size", 1) > 1 and ai.get("is_best"):
+        text += f" · best of {ai['group_size']}"
+    fm = p.fontMetrics()
+    w, h = fm.horizontalAdvance(text) + 18, fm.height() + 6
+    box = QRectF(area.left() + 6, area.top() + 6, w, h)
+    p.setPen(Qt.NoPen)
+    p.setBrush(QColor(17, 19, 21, 215))
+    p.drawRoundedRect(box, h / 2, h / 2)
+    p.setBrush(QColor(AI_COLORS[s]))
+    p.drawEllipse(QPointF(box.left() + 9, box.center().y()), 3, 3)
+    p.setPen(QColor(C.TEXT))
+    p.drawText(box.adjusted(15, 0, -3, 0), Qt.AlignVCenter | Qt.AlignLeft, text)
+
+
 class PhotoDelegate(QStyledItemDelegate):
-    def __init__(self, cell: QSize, show_name: bool = True, parent=None):
+    def __init__(self, cell: QSize, show_name: bool = True, parent=None, show_ai: bool = False):
         super().__init__(parent)
         self.cell = cell
         self.show_name = show_name
+        self.show_ai = show_ai
         self.font = QFont(font_family(), 9)
 
     def set_cell(self, cell: QSize) -> None:
@@ -136,6 +162,8 @@ class PhotoDelegate(QStyledItemDelegate):
             p.setFont(self.font)
             p.drawText(img_area, Qt.AlignCenter, "…")
         p.setOpacity(1.0)
+        if self.show_ai and (ai := index.data(AI_ROLE)):
+            paint_ai_badge(p, ai, img_area, self.font)
 
         foot = QRect(r.left() + 8, r.bottom() - footer, r.width() - 16, footer - 2)
         if self.show_name:

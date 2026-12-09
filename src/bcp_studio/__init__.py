@@ -2,5 +2,5 @@
 
 APP_NAME = "BCP AI Studio"
 APP_ID = "BCPAIStudio"
-__version__ = "0.2.0"
-STAGE = "Stage 2 - Library and viewer"
+__version__ = "0.3.0"
+STAGE = "Stage 3 - AI culling"

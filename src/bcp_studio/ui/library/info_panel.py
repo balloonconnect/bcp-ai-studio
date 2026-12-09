@@ -70,6 +70,8 @@ class InfoPanel(QFrame):
         self.when = label("", "caption")
         lay.addWidget(self.name)
         lay.addWidget(self.when)
+        self.ai_line = label("", "caption", wrap=True)
+        lay.addWidget(self.ai_line)
 
         lay.addWidget(self._section("RATING"))
         self.stars = StarBar()
@@ -130,7 +132,16 @@ class InfoPanel(QFrame):
         lb.setStyleSheet(f"color:{C.TEXT_DISABLED}; font-size:10px; font-weight:600; letter-spacing:1px; padding-top:6px;")
         return lb
 
-    def show_photo(self, ph, selected_count: int = 1) -> None:
+    def show_photo(self, ph, selected_count: int = 1, ai: dict | None = None) -> None:
+        from bcp_studio.ui.library.delegate import AI_COLORS, AI_WORDS
+
+        if ph is not None and ai and ai.get("suggestion") in AI_COLORS:
+            col = AI_COLORS[ai["suggestion"]]
+            self.ai_line.setText(f"<span style='color:{col}; font-weight:600'>AI: {AI_WORDS[ai['suggestion']]}</span>"
+                                 f" · {ai['reasons']}")
+            self.ai_line.show()
+        else:
+            self.ai_line.hide()
         enabled = ph is not None
         for w in (self.stars, self.pick, self.reject, *self.label_btns.values()):
             w.setEnabled(enabled)

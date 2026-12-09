@@ -193,3 +193,25 @@ def test_loupe_loads_sharp_preview(win, qapp):
         qapp.processEvents()
         time.sleep(0.02)
     assert page.loupe.mode == "100" and page.loupe.full is not None
+
+
+def test_culling_screen(win, qapp, cat, pid):
+    page = win.culling_page
+    page.project_id = pid
+    win.go("culling")
+    assert page.stack.currentIndex() == 1          # not analysed yet
+    page.start()
+    t = time.time()
+    while page.job and time.time() - t < 60:
+        qapp.processEvents()
+        time.sleep(0.02)
+    assert page.stack.currentIndex() == 3
+    assert len(page.model.ai) == 6
+    page.apply_suggestions()
+    flagged = [p for p in cat.photos(pid) if p.flag != 0]
+    picks = sum(1 for a in page.model.ai.values() if a["suggestion"] == "pick")
+    assert sum(p.flag == FLAG_PICK for p in flagged) == picks
+    page.model.undo()                               # one undo reverts the whole batch
+    assert all(p.flag == 0 for p in cat.photos(pid))
+    page.set_view("reject")
+    assert all(page.model.ai[p.id]["suggestion"] == "reject" for p in page.model.rows)

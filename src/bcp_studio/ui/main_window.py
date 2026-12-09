@@ -13,10 +13,12 @@ from bcp_studio.ui.dialogs import ImportDialog, NewProjectDialog
 from bcp_studio.ui.navigation import BY_KEY, NAV
 from bcp_studio.ui.pages.base import Page
 from bcp_studio.ui.pages.coming_soon import ComingSoonPage
+from bcp_studio.ui.pages.culling import CullingPage
 from bcp_studio.ui.pages.dashboard import DashboardPage
 from bcp_studio.ui.pages.project_detail import ProjectPage
 from bcp_studio.ui.pages.projects import ProjectsPage
 from bcp_studio.ui.pages.settings_page import SettingsPage
+from bcp_studio.ui.theme import C
 from bcp_studio.ui.widgets.common import Toast
 from bcp_studio.ui.widgets.sidebar import Sidebar
 from bcp_studio.ui.widgets.top_bar import TopBar
@@ -57,7 +59,8 @@ class MainWindow(QMainWindow):
         self.projects_page = ProjectsPage(ctx)
         self.project_page = ProjectPage(ctx)
         self.settings_page = SettingsPage(ctx.settings)
-        for page in [self.dashboard, self.projects_page, self.project_page, self.settings_page]:
+        self.culling_page = CullingPage(ctx)
+        for page in [self.dashboard, self.projects_page, self.project_page, self.culling_page, self.settings_page]:
             self._add_page(page)
         for e in NAV:
             if e.key not in self.pages:
@@ -73,6 +76,9 @@ class MainWindow(QMainWindow):
         self.dashboard.import_photos.connect(self._import_latest)
         self.project_page.import_requested.connect(self.import_into)
         self.project_page.back.connect(lambda: self.go("projects"))
+        self.project_page.cull_requested.connect(self.cull_project)
+        self.culling_page.open_in_library.connect(self._open_from_culling)
+        self.culling_page.status.connect(self._ai_status)
         self.top.search_submitted.connect(lambda t: t and self.show_toast("Search arrives with the library in Stage 2"))
         self.top.notifications_clicked.connect(lambda: self.show_toast("No notifications yet"))
         self.top.avatar_clicked.connect(lambda: self.go("settings"))
@@ -110,7 +116,7 @@ class MainWindow(QMainWindow):
         self.stack.setCurrentWidget(page)
         self.sidebar.select("projects" if key == "project" else key)
         page.on_show()
-        if key != "project":
+        if key not in ("project",):
             self.settings.last_page = key
         entry = BY_KEY.get(key)
         self.setWindowTitle(f"{entry.title} · {APP_NAME}" if entry and key != "dashboard" else APP_NAME)
@@ -121,6 +127,18 @@ class MainWindow(QMainWindow):
         p = self.ctx.catalog.project(project_id)
         if p:
             self.setWindowTitle(f"{p.name} · {APP_NAME}")
+
+    def cull_project(self, project_id: int) -> None:
+        self.culling_page.project_id = project_id
+        self.go("culling")
+
+    def _open_from_culling(self, project_id: int, photo_id: int) -> None:
+        self.open_project(project_id)
+        page = self.project_page
+        page.model.load(project_id)  # pick up flags set on the culling screen
+        if photo_id:
+            page.select_photo(photo_id)
+            page.set_mode("loupe")
 
     def current_key(self) -> str:
         return self.stack.currentWidget().key
@@ -156,12 +174,25 @@ class MainWindow(QMainWindow):
     def _thumb_ready(self, photo_id: int, project_id: int) -> None:
         if self.current_key() == "project":
             self.project_page.on_thumb_ready(photo_id, project_id)
+        elif self.current_key() == "culling":
+            self.culling_page.on_thumb_ready(photo_id, project_id)
         p = self.ctx.catalog.project(project_id)
         if p and p.cover_photo_id == photo_id and self.current_key() in ("dashboard", "projects"):
             self.stack.currentWidget().on_show()
 
     def _thumb_queue(self, left: int) -> None:
-        self.top.ai_status.setText(f"Thumbnails · {left:,} left" if left else "AI idle")
+        self._thumbs_left = left
+        self._refresh_ai_pill()
+
+    def _ai_status(self, text: str) -> None:
+        self._culling_text = text
+        self._refresh_ai_pill()
+
+    def _refresh_ai_pill(self) -> None:
+        culling = getattr(self, "_culling_text", "")
+        left = getattr(self, "_thumbs_left", 0)
+        self.top.ai_status.setText(culling or (f"Thumbnails · {left:,} left" if left else "AI idle"))
+        self.top.ai_status.setStyleSheet(f"color:{C.ACCENT}; border-color:{C.ACCENT};" if culling else "")
 
     def show_toast(self, text: str) -> None:
         self.toast.show_message(text)

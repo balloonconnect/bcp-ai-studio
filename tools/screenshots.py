@@ -103,6 +103,18 @@ def main(out: Path, sample: Path | None) -> None:
         shot(w, "07_compare.png")
         page.set_mode("grid")
 
+        from bcp_studio.core.ai.culling import run_analysis
+
+        run_analysis(cat, big.id)
+        cp = w.culling_page
+        cp.project_id = big.id
+        w.go("culling")
+        rej = next((i for i, p in enumerate(cp.model.rows) if cp.model.ai[p.id]["suggestion"] == "reject"), 0)
+        cp.selection.setCurrentIndex(cp.model.index(rej), cp.selection.SelectionFlag.ClearAndSelect)
+        shot(w, "08_culling.png")
+        cp.set_view("dup")
+        shot(w, "09_culling_similar.png")
+
     d = NewProjectDialog(ctx, w)
     d.client.setText("Karthik & Divya")
     d.location.setText("Ooty")

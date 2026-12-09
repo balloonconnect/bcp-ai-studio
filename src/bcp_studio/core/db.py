@@ -14,7 +14,7 @@ from typing import Iterator
 
 from bcp_studio.core import paths
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 
 MIGRATIONS: dict[int, str] = {
     1: """
@@ -77,6 +77,31 @@ MIGRATIONS: dict[int, str] = {
         backed_up   INTEGER NOT NULL DEFAULT 0,
         cancelled   INTEGER NOT NULL DEFAULT 0
     );
+    """,
+    2: """
+    CREATE TABLE ai_analysis (
+        photo_id       INTEGER PRIMARY KEY REFERENCES photos(id) ON DELETE CASCADE,
+        version        INTEGER NOT NULL,
+        sharpness      REAL,
+        face_sharpness REAL,
+        brightness     REAL,
+        clipped_high   REAL,
+        clipped_low    REAL,
+        faces          INTEGER NOT NULL DEFAULT 0,
+        eyes_closed    INTEGER NOT NULL DEFAULT 0,
+        eyes_checked   INTEGER NOT NULL DEFAULT 0,
+        smile          REAL,
+        dhash          TEXT,
+        group_id       INTEGER,
+        group_size     INTEGER NOT NULL DEFAULT 1,
+        is_best        INTEGER NOT NULL DEFAULT 0,
+        score          REAL,
+        suggestion     TEXT NOT NULL DEFAULT '',
+        reasons        TEXT NOT NULL DEFAULT '',
+        confidence     REAL,
+        analysed_at    TEXT NOT NULL
+    );
+    CREATE INDEX idx_ai_group ON ai_analysis(group_id)
     """,
 }
 
@@ -294,12 +319,53 @@ class Catalog:
                 (now_iso(), copied, skipped, failed, backed_up, int(cancelled), import_id),
             )
 
+    # --- AI analysis ---------------------------------------------------
+    AI_COLS = ["version", "sharpness", "face_sharpness", "brightness", "clipped_high", "clipped_low", "faces",
+               "eyes_closed", "eyes_checked", "smile", "dhash", "group_id", "group_size", "is_best", "score",
+               "suggestion", "reasons", "confidence"]
+
+    def save_analysis(self, photo_id: int, data: dict) -> None:
+        cols = [c for c in self.AI_COLS if c in data]
+        with self.tx() as c:
+            c.execute(
+                f"INSERT INTO ai_analysis(photo_id, analysed_at, {', '.join(cols)}) VALUES (?, ?, {', '.join('?' * len(cols))})"
+                f" ON CONFLICT(photo_id) DO UPDATE SET analysed_at = excluded.analysed_at, "
+                + ", ".join(f"{k} = excluded.{k}" for k in cols),
+                (photo_id, now_iso(), *[data[k] for k in cols]),
+            )
+
+    def save_decisions(self, rows: list[dict]) -> None:
+        """Bulk update of the project-level results (groups, best, suggestion)."""
+        keys = ["group_id", "group_size", "is_best", "score", "suggestion", "reasons", "confidence"]
+        with self.tx() as c:
+            c.executemany(
+                f"UPDATE ai_analysis SET {', '.join(f'{k} = ?' for k in keys)} WHERE photo_id = ?",
+                [tuple(r[k] for k in keys) + (r["photo_id"],) for r in rows],
+            )
+
+    def analyses(self, project_id: int) -> dict[int, dict]:
+        rows = self.conn.execute(
+            "SELECT a.* FROM ai_analysis a JOIN photos p ON p.id = a.photo_id WHERE p.project_id = ?", (project_id,)
+        ).fetchall()
+        return {r["photo_id"]: dict(r) for r in rows}
+
+    def unanalysed(self, project_id: int, version: int) -> list[Photo]:
+        rows = self.conn.execute(
+            f"SELECT {', '.join('p.' + c for c in Photo.__dataclass_fields__)} FROM photos p"
+            " LEFT JOIN ai_analysis a ON a.photo_id = p.id"
+            " WHERE p.project_id = ? AND (a.photo_id IS NULL OR a.version < ?)"
+            " ORDER BY COALESCE(p.capture_time, ''), p.original_name",
+            (project_id, version),
+        ).fetchall()
+        return [Photo(**dict(r)) for r in rows]
+
     # --- dashboard ---------------------------------------------------
     def stats(self) -> dict:
         r = self.conn.execute(
             "SELECT (SELECT COUNT(*) FROM projects WHERE archived = 0) AS projects,"
             " (SELECT COUNT(*) FROM photos) AS photos,"
-            " (SELECT COUNT(*) FROM photos WHERE thumb_status = 0) AS pending_thumbs"
+            " (SELECT COUNT(*) FROM photos WHERE thumb_status = 0) AS pending_thumbs,"
+            " (SELECT COUNT(*) FROM ai_analysis) AS analysed"
         ).fetchone()
         return dict(r)
 

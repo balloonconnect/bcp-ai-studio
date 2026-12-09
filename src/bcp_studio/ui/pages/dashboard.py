@@ -14,7 +14,7 @@ from bcp_studio.ui.pages.projects import CoverLabel, nice_date, status_badge
 from bcp_studio.ui.widgets.common import Card, EmptyState, StatCard, button, hbox, label
 
 BUILD_STAGES = 10
-CURRENT_STAGE = 2
+CURRENT_STAGE = 3
 
 
 def greeting(now: datetime) -> str:
@@ -80,7 +80,7 @@ class DashboardPage(Page):
         stats.setSpacing(12)
         self.s_projects = StatCard("Active projects", "0", "")
         self.s_photos = StatCard("Photos in catalog", "0", "")
-        self.s_saved = StatCard("Time saved", "0 h", "Measured once AI culling runs")
+        self.s_saved = StatCard("AI analysed", "0", "Photos checked for focus, eyes and exposure")
         self.s_client = StatCard("Awaiting client", "0", "Client galleries arrive in Stage 9")
         for i, c in enumerate([self.s_projects, self.s_photos, self.s_saved, self.s_client]):
             stats.addWidget(c, 0, i)
@@ -104,7 +104,7 @@ class DashboardPage(Page):
         self.progress.setValue(CURRENT_STAGE)
         build.lay.addWidget(self.progress)
         build.lay.addWidget(label(
-            "Next: Stage 3 · AI culling - blur, closed eyes, duplicates and best-of-burst picks.",
+            "Next: Stage 4 · Export and Lightroom bridge - JPG presets and XMP sidecars. Then the MVP is ready.",
             "caption", wrap=True))
         self.body.addWidget(build)
         self.body.addStretch(1)
@@ -126,7 +126,8 @@ class DashboardPage(Page):
         self.s_projects.note.setText(" · ".join(f"{v} {k.lower()}" for k, v in list(types.items())[:3]) or "Create a project to start")
         self.s_photos.value.setText(f"{st['photos']:,}")
         self.s_photos.note.setText(f"{st['pending_thumbs']:,} thumbnails still being made" if st["pending_thumbs"]
-                                   else "AI culling arrives in Stage 3")
+                                   else "All thumbnails ready")
+        self.s_saved.value.setText(f"{st['analysed']:,}")
         self.import_btn.setEnabled(n > 0)
         self.import_btn.setToolTip("" if n else "Create a project first")
         self._render_cards(projects[:4])

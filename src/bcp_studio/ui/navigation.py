@@ -18,7 +18,7 @@ NAV: list[NavEntry] = [
     NavEntry("dashboard", "Dashboard", "home", "WORKSPACE", 0),
     NavEntry("projects", "Projects", "folder", "WORKSPACE", 0,
              "Create a project per shoot, import from a memory card and keep a backup copy."),
-    NavEntry("culling", "AI Culling", "sparkles", "AI WORKFLOW", 3,
+    NavEntry("culling", "AI Culling", "sparkles", "AI WORKFLOW", 0,
              "Find blurry shots, closed eyes and duplicates, and pick the best of every burst."),
     NavEntry("editing", "AI Editing", "sliders", "AI WORKFLOW", 5,
              "Exposure, white balance, tone curve, HSL and colour grading with batch sync."),

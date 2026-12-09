@@ -8,6 +8,18 @@ from PySide6.QtCore import QAbstractListModel, QModelIndex, Qt, Signal
 from bcp_studio.core.db import Catalog, Photo
 
 PHOTO_ROLE = Qt.UserRole + 1
+AI_ROLE = Qt.UserRole + 2
+
+# AI views for the culling screen: name -> test on the analysis row
+AI_VIEWS = {
+    "pick": lambda a: a["suggestion"] == "pick",
+    "check": lambda a: a["suggestion"] == "check",
+    "reject": lambda a: a["suggestion"] == "reject",
+    "blur": lambda a: "focus" in a["reasons"] or "soft" in a["reasons"],
+    "eyes": lambda a: "blinked" in a["reasons"] or "Eyes closed" in a["reasons"],
+    "exposure": lambda a: any(k in a["reasons"] for k in ("dark", "Underexposed", "Highlights", "Bright")),
+    "dup": lambda a: a["group_size"] > 1,
+}
 
 FLAG_PICK, FLAG_NONE, FLAG_REJECT = 1, 0, -1
 LABELS = ["red", "yellow", "green", "blue", "purple"]  # keys 6, 7, 8, 9 then purple from the menu
@@ -20,7 +32,8 @@ class Filter:
     label: str = ""            # "" = any, or one of LABELS
     kind: str = "all"          # all | raw | jpg
     text: str = ""
-    sort: str = "time"         # time | name | rating
+    sort: str = "time"         # time | name | rating | ai
+    ai: str = ""               # "" or a key of AI_VIEWS
 
     def active(self) -> bool:
         return (self.flag, self.min_rating, self.label, self.kind, self.text.strip()) != ("all", 0, "", "all", "")
@@ -67,6 +80,7 @@ class PhotoModel(QAbstractListModel):
         self.rows: list[Photo] = []
         self.by_id: dict[int, Photo] = {}
         self.filter = Filter()
+        self.ai: dict[int, dict] = {}
         self._undo: list[_Undo] = []
         self._redo: list[_Undo] = []
 
@@ -74,6 +88,7 @@ class PhotoModel(QAbstractListModel):
     def load(self, project_id: int) -> None:
         self.project_id = project_id
         self.all = self.catalog.photos(project_id)
+        self.ai = self.catalog.analyses(project_id)
         self.by_id = {p.id: p for p in self.all}
         if project_id != getattr(self, "_last_pid", None):
             self._undo.clear()
@@ -86,7 +101,14 @@ class PhotoModel(QAbstractListModel):
             self.filter = f
         self.beginResetModel()
         rows = [p for p in self.all if self.filter.accepts(p)]
-        if self.filter.sort == "name":
+        if self.filter.ai:
+            test = AI_VIEWS[self.filter.ai]
+            rows = [p for p in rows if p.id in self.ai and test(self.ai[p.id])]
+        if self.filter.sort == "ai":
+            order = {"reject": 0, "check": 1, "pick": 2}
+            rows.sort(key=lambda p: (order.get(self.ai.get(p.id, {}).get("suggestion"), 3),
+                                     self.ai.get(p.id, {}).get("score") or 0))
+        elif self.filter.sort == "name":
             rows.sort(key=lambda p: p.original_name.lower())
         elif self.filter.sort == "rating":
             rows.sort(key=lambda p: (-p.rating, -p.flag, p.capture_time or "", p.original_name))
@@ -104,6 +126,8 @@ class PhotoModel(QAbstractListModel):
         p = self.rows[index.row()]
         if role == PHOTO_ROLE:
             return p
+        if role == AI_ROLE:
+            return self.ai.get(p.id)
         if role == Qt.DisplayRole:
             return p.original_name
         if role == Qt.ToolTipRole:
@@ -126,6 +150,9 @@ class PhotoModel(QAbstractListModel):
             self.dataChanged.emit(ix, ix)
 
     # --- counts for the filter bar --------------------------------------
+    def ai_counts(self) -> dict:
+        return {k: sum(1 for p in self.all if p.id in self.ai and t(self.ai[p.id])) for k, t in AI_VIEWS.items()}
+
     def counts(self) -> dict:
         a = self.all
         return {
@@ -150,6 +177,19 @@ class PhotoModel(QAbstractListModel):
         self._redo.clear()
         del self._undo[:-200]
 
+    def set_values(self, field: str, values: dict[int, object]) -> int:
+        """Different values for different photos as ONE undo step (used by Apply AI suggestions)."""
+        values = {i: v for i, v in values.items() if i in self.by_id}
+        if not values:
+            return 0
+        before: dict[int, object] = {}
+        for v in set(values.values()):
+            before.update(self.catalog.set_marks([i for i, x in values.items() if x == v], field, v))
+        self._apply(field, values)
+        self._undo.append(_Undo(field, before, dict(values)))
+        self._redo.clear()
+        return len(values)
+
     def _apply(self, field: str, values: dict[int, object]) -> None:
         for pid, v in values.items():
             p = self.by_id.get(pid)
@@ -173,7 +213,9 @@ class PhotoModel(QAbstractListModel):
         if not self._redo:
             return False
         u = self._redo.pop()
-        self.catalog.set_marks(list(u.before), u.field, u.after)
-        self._apply(u.field, {i: u.after for i in u.before})
+        after = u.after if isinstance(u.after, dict) else {i: u.after for i in u.before}
+        for v in set(after.values()):
+            self.catalog.set_marks([i for i, x in after.items() if x == v], u.field, v)
+        self._apply(u.field, after)
         self._undo.append(u)
         return True

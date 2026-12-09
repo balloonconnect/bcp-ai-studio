@@ -32,15 +32,21 @@ class _Job(QObject):
             self.failed.emit(str(e))
 
 
+_ALIVE: set = set()  # running (thread, job) pairs - kept here so Python never frees them mid-run
+
+
 def start_job(parent: QObject, fn) -> tuple[QThread, _Job]:
-    """Runs fn(job) on a new thread. Keep the returned pair alive until `done`/`failed`."""
+    """Runs fn(job) on a new thread. The pair stays referenced until the thread has fully stopped, so callers
+    can drop their own references as soon as `done`/`failed` arrives."""
     th = QThread(parent)
     job = _Job(fn)
     job.moveToThread(th)
     th.started.connect(job.run)
     job.done.connect(th.quit)
     job.failed.connect(th.quit)
-    th.finished.connect(job.deleteLater)
+    pair = (th, job)
+    _ALIVE.add(pair)
+    th.finished.connect(lambda: _ALIVE.discard(pair))
     th.start()
     return th, job
 
@@ -60,6 +66,18 @@ def import_job(parent: QObject, project_id: int, scan_result: ScanResult, opts: 
         cat = Catalog(db_path)
         try:
             return run_import(cat, cat.project(project_id), scan_result, opts, job.progress.emit, job.cancel)
+        finally:
+            cat.close()
+    return start_job(parent, fn)
+
+
+def culling_job(parent: QObject, project_id: int, db_path, workers: int = 3):
+    from bcp_studio.core.ai.culling import run_analysis
+
+    def fn(job: _Job):
+        cat = Catalog(db_path)
+        try:
+            return run_analysis(cat, project_id, job.progress.emit, job.cancel, workers)
         finally:
             cat.close()
     return start_job(parent, fn)
