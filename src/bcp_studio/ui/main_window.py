@@ -183,6 +183,7 @@ class MainWindow(QMainWindow):
             self.settings.save()
         except OSError:
             log.exception("Could not save settings on close")
+        self.project_page.loader.shutdown()
         if hasattr(self.ctx.thumbs, "stop"):
             self.ctx.thumbs.stop()
         super().closeEvent(e)

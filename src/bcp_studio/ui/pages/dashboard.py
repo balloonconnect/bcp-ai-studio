@@ -14,7 +14,7 @@ from bcp_studio.ui.pages.projects import CoverLabel, nice_date, status_badge
 from bcp_studio.ui.widgets.common import Card, EmptyState, StatCard, button, hbox, label
 
 BUILD_STAGES = 10
-CURRENT_STAGE = 1
+CURRENT_STAGE = 2
 
 
 def greeting(now: datetime) -> str:
@@ -104,7 +104,7 @@ class DashboardPage(Page):
         self.progress.setValue(CURRENT_STAGE)
         build.lay.addWidget(self.progress)
         build.lay.addWidget(label(
-            "Next: Stage 2 · Library and viewer (loupe, compare, ratings). Then AI culling in Stage 3.",
+            "Next: Stage 3 · AI culling - blur, closed eyes, duplicates and best-of-burst picks.",
             "caption", wrap=True))
         self.body.addWidget(build)
         self.body.addStretch(1)

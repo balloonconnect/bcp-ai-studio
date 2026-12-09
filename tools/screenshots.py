@@ -73,8 +73,35 @@ def main(out: Path, sample: Path | None) -> None:
         shot(w, f"{i:02d}_{key}.png")
     projects = cat.projects()
     if projects:
-        w.open_project(projects[-1].id)
+        import time
+
+        big = max(projects, key=lambda p: p.photo_count)
+        w.open_project(big.id)
+        page = w.project_page
+        m = page.model
+        rows = m.rows
+        if len(rows) >= 6:  # some realistic culling marks
+            m.set_mark([rows[0].id, rows[3].id], "flag", 1)
+            m.set_mark([rows[1].id], "flag", -1)
+            m.set_mark([rows[0].id], "rating", 5)
+            m.set_mark([rows[3].id, rows[5].id], "rating", 3)
+            m.set_mark([rows[5].id], "color_label", "green")
+        page.select_row(3)
         shot(w, "03_project.png")
+
+        def settle(views):
+            t = time.time()
+            while any(v.status for v in views) and time.time() - t < 20:
+                app.processEvents()
+                time.sleep(0.03)
+
+        page.set_mode("loupe")
+        settle([page.loupe])
+        shot(w, "06_loupe.png")
+        page.set_mode("compare")
+        settle([page.compare_a, page.compare_b])
+        shot(w, "07_compare.png")
+        page.set_mode("grid")
 
     d = NewProjectDialog(ctx, w)
     d.client.setText("Karthik & Divya")

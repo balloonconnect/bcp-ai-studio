@@ -4,7 +4,7 @@ Local-first photo post-production for **Balloon Connect Photography**: import, A
 retouching, albums, client proofing and delivery. Everything runs on your Windows PC. There's no cloud AI
 and no per-photo cost, and the app never changes your original files.
 
-**Current build:** Stage 1 · Projects and import (v0.1.0)
+**Current build:** Stage 2 · Library and viewer (v0.2.0)
 
 ## Run it on Windows
 
@@ -32,7 +32,15 @@ On first launch, the app asks for your name, studio name and projects folder.
 | Rename options: camera names, date + name, project + number | 1 | Done |
 | EXIF: capture time, camera, lens, ISO, shutter, aperture, focal length | 1 | Done |
 | Background thumbnails (RAW uses the embedded preview) | 1 | Done |
-| Project page with thumbnail grid | 1 | Done (full library views in Stage 2) |
+| Project page with thumbnail grid | 1 | Done |
+| Grid with stars, pick/reject flags and colour labels; size slider | 2 | Done |
+| Loupe: sharp 2560 px preview, click or Z for 100%, drag to pan, filmstrip | 2 | Done |
+| Compare: reference vs candidate side by side, zoom stays in sync | 2 | Done |
+| Fullscreen (F), black background, culling keys still work | 2 | Done |
+| Keyboard culling with auto-advance; marks apply to every selected photo | 2 | Done |
+| Undo and redo for every mark (Ctrl+Z, Ctrl+Shift+Z) | 2 | Done |
+| Filters: flag, minimum rating, colour label, RAW/JPG, text; sort by time, name or rating | 2 | Done |
+| Info panel: clickable stars, flags and labels; camera, lens, exposure, size | 2 | Done |
 | Dashboard with real project and photo counts | 1 | Done |
 | AI Culling, Editing, Profiles, Retouching, Album, Galleries, Delivery | 2–10 | Placeholders |
 
@@ -47,15 +55,32 @@ The app never deletes or changes anything on the memory card or in your project 
 | Ctrl+, | Settings |
 | Ctrl+N | New project |
 | Ctrl+Shift+I | Import into the open project |
+
+**In a project (library):**
+
+| Keys | Action |
+| --- | --- |
+| G · E (or Enter) · C · F | Grid · Loupe · Compare · Fullscreen |
+| ← → | Previous / next photo (in Compare: next candidate) |
+| P · X · U | Pick · Reject · Remove flag (pressing P or X again also clears it) |
+| 0 – 5 | Star rating |
+| 6 · 7 · 8 · 9 | Red · Yellow · Green · Blue label |
+| Z or click | Fit / 100% zoom (drag to pan) |
+| I | Show or hide the info panel |
+| Esc | Back to grid, or leave fullscreen |
+| Ctrl+Z · Ctrl+Shift+Z | Undo · Redo |
+
+In Loupe and Fullscreen, P, X and 1–5 jump to the next photo automatically, so you can cull a whole shoot with one hand.
 | [ | Collapse or expand the sidebar |
 
-## Stage 1 checks (please test)
+## Stage 2 checks (please test)
 
-- [ ] Create a project; its folder appears in your projects folder
-- [ ] Import a real **RAW** card (NEF from the Z5) and check thumbnails and capture times
-- [ ] Re-import the same card: everything shows as "already in this project"
-- [ ] Import with a backup folder on a second drive; files appear in both places
-- [ ] Import 2,000+ photos and check the app stays responsive while thumbnails build
+- [ ] Cull a real shoot in Loupe with P / X / 1–5: does auto-advance feel right?
+- [ ] Zoom to 100% on a Z5 **RAW** file and check that focus is easy to judge
+- [ ] Compare two near-identical frames with the arrows; zoom should stay in sync
+- [ ] Fullscreen on your second monitor, if you use one
+- [ ] Scroll a 2,000+ photo grid: is it smooth?
+- [ ] Still open from Stage 1: import a real NEF card
 
 ## For development
 
@@ -63,7 +88,7 @@ The app never deletes or changes anything on the memory card or in your project 
 python -m venv .venv && .venv\Scripts\activate
 pip install -r requirements-dev.txt
 set PYTHONPATH=src
-python -m pytest           # 32 tests
+python -m pytest           # 41 tests
 python tools\screenshots.py screenshots D:\SomeCard  # renders every screen, with a demo import
 ```
 
@@ -79,7 +104,7 @@ src/bcp_studio/
   ui/navigation.py    sidebar list + which stage builds each screen
 ```
 
-## Next: Stage 2 · Library and viewer
+## Next: Stage 3 · AI culling (MVP core)
 
-Grid and compact views, loupe, compare and fullscreen, filmstrip, keyboard rating (P, X, 1–5), colour labels,
-filters and the metadata panel.
+Blur and focus score, exposure score, closed eyes and smiles per face, duplicate and burst grouping with a
+best-photo pick, a background AI queue, and the culling review screens. Everything runs on your PC.

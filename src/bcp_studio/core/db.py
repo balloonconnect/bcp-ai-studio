@@ -254,6 +254,27 @@ class Catalog:
         args.append(limit)
         return [Photo(**dict(r)) for r in self.conn.execute(q, args).fetchall()]
 
+    # --- culling marks (rating, pick/reject flag, colour label) --------
+    MARK_FIELDS = {"rating", "flag", "color_label"}
+
+    def set_marks(self, photo_ids: list[int], field: str, value) -> dict[int, object]:
+        """Sets one mark on many photos in one transaction. Returns the previous values (for undo)."""
+        if field not in self.MARK_FIELDS:
+            raise ValueError(f"Not a mark field: {field}")
+        if not photo_ids:
+            return {}
+        q = ",".join("?" * len(photo_ids))
+        before = {r[0]: r[1] for r in self.conn.execute(f"SELECT id, {field} FROM photos WHERE id IN ({q})", photo_ids)}
+        with self.tx() as c:
+            c.execute(f"UPDATE photos SET {field} = ? WHERE id IN ({q})", (value, *photo_ids))
+        return before
+
+    def restore_marks(self, field: str, values: dict[int, object]) -> None:
+        if field not in self.MARK_FIELDS:
+            raise ValueError(f"Not a mark field: {field}")
+        with self.tx() as c:
+            c.executemany(f"UPDATE photos SET {field} = ? WHERE id = ?", [(v, k) for k, v in values.items()])
+
     def set_thumb_status(self, photo_id: int, status: int) -> None:
         with self.tx() as c:
             c.execute("UPDATE photos SET thumb_status = ? WHERE id = ?", (status, photo_id))

@@ -12,11 +12,13 @@ class Page(QScrollArea):
 
     key = ""
 
-    def __init__(self, parent: QWidget | None = None):
+    def __init__(self, parent: QWidget | None = None, scroll: bool = True):
         super().__init__(parent)
         self.setWidgetResizable(True)
         self.setFrameShape(QScrollArea.NoFrame)
         self.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        if not scroll:  # page fills the window exactly (library views scroll inside themselves)
+            self.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         inner = QWidget()
         inner.setObjectName("Page")
         self.body = QVBoxLayout(inner)
